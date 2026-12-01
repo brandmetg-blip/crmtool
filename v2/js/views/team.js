@@ -10,7 +10,7 @@ import { MODE } from '../config.js';
 
 const ROLE_NOTE = {
   admin: 'Everything — scripts, avatars, the team.',
-  manager: 'Sees everything — every avatar, every video, the analytics — and can change none of it.',
+  manager: 'Sees everything — every avatar, every video, the analytics — ticks any video made or posted, and writes the day’s hooks.',
   editor: 'Read-only. Copies the script and logs their finished video link. Sees only what is assigned to them.',
   poster: 'Posts the finished videos for their assigned pages and reads their analytics. Changes nothing else.',
 };
@@ -362,7 +362,7 @@ function openMember(existing, draft) {
 // Which permissions a role already includes, so they show as ticked-and-locked
 // rather than as something you could take away here.
 function roleGrants(role, key) {
-  if (role === 'manager') return ['seesAllAccounts', 'editHooks'].includes(key);
+  if (role === 'manager') return ['seesAllAccounts', 'editHooks', 'markPosted'].includes(key);
   // a poster posts by definition, so "Mark videos posted" is already theirs
   if (role === 'poster') return key === 'markPosted';
   return false;

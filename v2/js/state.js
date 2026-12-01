@@ -83,7 +83,8 @@ export function roleLabel(r) { const f = ALL_ROLES.find(x => x[0] === r); return
 // Only the admin changes anything.
 //
 // A marketing manager sees the whole workspace — every avatar, every video,
-// the analytics — and can change none of it. No adding, no editing, no ticking.
+// the analytics. They don't add or edit videos, but they can tick any video
+// made or posted, whoever it is assigned to.
 // A video editor sees only what is assigned to them, can copy any of it, and
 // the single thing they may change is marking their own video made and pasting
 // the finished link.
@@ -126,9 +127,9 @@ export const can = {
   seesAllAccounts: u => isAdmin(u) || isManager(u) || granted(u, 'seesAllAccounts'),
   // daily builder
   editVideos: u => isAdmin(u) || granted(u, 'editVideos'),   // write the brief, assign editors
-  logCompletion: u => isAdmin(u) || isEditor(u),             // main-script completion
+  logCompletion: u => isAdmin(u) || isEditor(u) || isManager(u),             // main-script completion
   connectPrompts: u => isAdmin(u) || isManager(u) || granted(u, 'editVideos'),   // choose a video's prompts
-  markPosted: u => isAdmin(u) || isPoster(u) || granted(u, 'markPosted'),   // tick "posted" + platforms
+  markPosted: u => isAdmin(u) || isPoster(u) || isManager(u) || granted(u, 'markPosted'),   // tick "posted" + platforms
   // The day's shared hooks: a marketing manager's job by default, and
   // grantable to anyone else who writes them.
   seeHooks: u => isAdmin(u) || isManager(u) || granted(u, 'editHooks'),
@@ -151,11 +152,11 @@ export const can = {
 // everywhere except the videos actually assigned to them.
 export function canMakeThis(u, entry) {
   if (!u || !entry) return false;
-  if (u.role === 'admin') return true;
+  // the admin and a marketing manager can tick any video, assigned or not
+  if (u.role === 'admin' || u.role === 'manager') return true;
   if (entry.assignedEditorId) return entry.assignedEditorId === u.id;
   // Unassigned: an editor may still do it (they only ever see their own
-  // avatars' videos). A manager may not — they see everything, so falling
-  // through here would hand them the whole workspace.
+  // avatars' videos).
   return u.role === 'editor';
 }
 
