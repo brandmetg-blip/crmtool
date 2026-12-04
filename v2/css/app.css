@@ -1027,3 +1027,6 @@ select.input.sc-tool-sel { width: auto; height: 26px; padding: 0 6px; font-size:
 .plat-icon { display: inline-flex; color: var(--dim); opacity: .35; }
 .plat-icon.on { color: var(--text); opacity: .9; }
 .plat-icon svg { display: block; }
+
+/* the hidden attribute wins over .row / .col display rules */
+[hidden] { display: none !important; }

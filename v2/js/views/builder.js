@@ -1296,6 +1296,32 @@ async function setType(en, a, type) {
   });
 }
 
+// Move one video to another day of the same avatar, with everything on it.
+// A video found its prompts by the day's label (date, brand, type, version), so
+// on another day it would lose them; it is tied to that script directly instead.
+function movePanel(en) {
+  const go = async d => {
+    if (!d || d === en.date) return;
+    const s = scriptForVideo(en);
+    await eLoud(en.id, x => {
+      x.date = d;
+      if (s && x.promptV) { x.promptV = 0; x.promptId = s.id; }
+    });
+    forceEmit();   // the date box may still have focus, which holds a normal re-render
+  };
+  const input = el('input', { class: 'input', type: 'date', style: 'width:170px', value: en.date });
+  const panel = el('div', { class: 'row wrap', style: 'gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px' },
+    el('span', { class: 'label' }, 'MOVE TO'),
+    input,
+    el('button', { class: 'btn small', onclick: () => { input.value = todayStr(); } }, 'Today'),
+    el('button', { class: 'btn small', onclick: () => { input.value = shiftDate(todayStr(), 1); } }, 'Tomorrow'),
+    el('span', { class: 'spacer' }),
+    el('button', { class: 'btn small', onclick: () => { panel.hidden = true; } }, 'Cancel'),
+    el('button', { class: 'btn small primary', onclick: () => go(input.value) }, 'Move'));
+  panel.hidden = true;
+  return panel;
+}
+
 async function eQuiet(id, fn) { const { mutateQuiet } = await import('../app.js'); mutateQuiet('dailyEntries', id, fn); }
 async function eLoud(id, fn) { const { mutate } = await import('../app.js'); mutate('dailyEntries', id, fn); }
 
@@ -1358,7 +1384,13 @@ function entryRow(en, a, num, u) {
     seg(TYPES, en.type || 'Product', canEdit, v => setType(en, a, v), en.type === 'Growth' ? 'blue' : 'green'),
     el('span', { class: 'spacer' }));
 
+  // moving the video to another day: the date picker opens under the top row
+  const move = canEdit ? movePanel(en) : null;
   if (canEdit) {
+    top.appendChild(el('button', {
+      class: 'btn small', title: 'Move this video, script and all, to another day',
+      onclick: () => { move.hidden = !move.hidden; if (!move.hidden) move.querySelector('input').focus(); }
+    }, 'Move to day…'));
     top.appendChild(el('button', {
       class: 'iconbtn' + (en.win ? ' win-on' : ''), title: en.win ? 'Winning video — click to unmark' : 'Mark as a winning video',
       onclick: () => eLoud(en.id, x => { x.win = !x.win; x.wonAt = x.win ? Date.now() : null; })
@@ -1375,6 +1407,7 @@ function entryRow(en, a, num, u) {
     top.appendChild(el('span', { class: 'chip amber' }, '★ Winner'));
   }
   card.appendChild(top);
+  if (move) card.appendChild(move);
 
   // ---- assigned editor
   card.appendChild(editorRow(en, u, canEdit));
