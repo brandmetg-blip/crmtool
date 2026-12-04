@@ -206,7 +206,17 @@ class CloudStore {
     try {
       const out = {};
       for (const k of KEYS) {
-        const r = await this.sb.from(TABLES[k]).select('data').order('id');
+        // Supabase hands back at most 1000 rows per request (or fewer, if the
+        // project is set lower), so keep reading from where the last page
+        // ended until an empty one comes back. Without this, every row past
+        // the 1000th was saved fine but missing again after a refresh.
+        const PAGE = 1000;
+        let rows = [], r = null;
+        for (;;) {
+          r = await this.sb.from(TABLES[k]).select('data').order('id').range(rows.length, rows.length + PAGE - 1);
+          if (r.error || !(r.data || []).length) break;
+          rows = rows.concat(r.data);
+        }
         if (r.error) {
           // A table that doesn't exist yet is treated as empty, not as a
           // failure. That way shipping a feature before its SQL has been run
@@ -222,7 +232,7 @@ class CloudStore {
           throw r.error;
         }
         this.missing.delete(k);
-        out[k] = (r.data || []).map(row => row.data);
+        out[k] = rows.map(row => row.data);
       }
       // Writes still waiting to reach the database are laid over what was read,
       // so a refresh straight after adding something doesn't make it vanish
