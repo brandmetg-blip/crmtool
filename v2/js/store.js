@@ -137,6 +137,7 @@ class CloudStore {
     this._queue = new Map();      // "key:id" -> { op, key, id, item }
     this._retry = 0;
     this._flushT = null;
+    this.missing = new Set();     // collections whose table hasn't been created yet
     this._restoreQueue();         // drain anything left from a previous session
     window.addEventListener('online', () => this._flushSoon(0));
   }
@@ -214,13 +215,24 @@ class CloudStore {
           // appears. Any other error is real and still fails the load.
           if (isMissingTable(r.error)) {
             console.warn('[store] table "' + TABLES[k] + '" not found — treating as empty. Run the SQL in SETUP.md.');
+            this.missing.add(k);
             out[k] = [];
             continue;
           }
           throw r.error;
         }
+        this.missing.delete(k);
         out[k] = (r.data || []).map(row => row.data);
       }
+      // Writes still waiting to reach the database are laid over what was read,
+      // so a refresh straight after adding something doesn't make it vanish
+      // from the screen while it is still being saved.
+      this._queue.forEach(w => {
+        const list = out[w.key]; if (!list) return;
+        const i = list.findIndex(x => x && x.id === w.id);
+        if (w.op === 'delete') { if (i >= 0) list.splice(i, 1); }
+        else if (i >= 0) list[i] = w.item; else list.push(w.item);
+      });
       return out;
     } catch (e) { console.error('[store] load failed', e); return null; }
   }
@@ -231,7 +243,7 @@ class CloudStore {
     const build = () => {
       if (closed) return;
       channel = this.sb.channel('slate2-' + Math.random().toString(36).slice(2));
-      for (const k of KEYS) {
+      for (const k of KEYS.filter(k => !this.missing.has(k))) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table: TABLES[k] }, payload => {
           if (payload.eventType === 'DELETE') onRow(k, { id: payload.old && payload.old.id, __deleted: true });
           else if (payload.new && payload.new.data) onRow(k, payload.new.data);

@@ -235,6 +235,17 @@ function savedMode(root) {
   root.appendChild(el('div', { class: 'hint', style: 'margin-bottom:10px' },
     'Only you can see this. Pick a brand, then save a script or a reference video to use later.'));
 
+  // Until its table exists in Supabase nothing here can be kept, so say so
+  // plainly and don't offer to save something that would vanish on refresh.
+  const warn = el('div');
+  root.appendChild(warn);
+  import('../app.js').then(m => {
+    if (!(m.store.missing && m.store.missing.has('savedScripts'))) return;
+    warn.appendChild(el('div', { class: 'card', style: 'border-color:var(--red);color:var(--red);margin-bottom:14px;font-size:13px' },
+      'Saved for later isn’t switched on yet, so nothing here can be kept. Run supabase/saved_scripts.sql in Supabase → SQL Editor, then refresh.'));
+    root.querySelectorAll('.saved-save').forEach(btn => { btn.disabled = true; btn.style.opacity = '.5'; });
+  });
+
   root.appendChild(el('div', { class: 'ma-brands lib-brands', style: 'margin-bottom:14px' },
     el('button', { type: 'button', class: 'ma-brand all' + (brandId ? '' : ' on'), onclick: () => { state.savedBrand = ''; refresh(); } },
       el('span', { class: 'ba-name' }, 'All brands')),
@@ -251,7 +262,7 @@ function savedMode(root) {
     const ref = el('input', { class: 'input', placeholder: 'Reference video link (optional)', value: draft.ref, oninput: e => { draft.ref = e.target.value; } });
     const note = el('input', { class: 'input', placeholder: 'Note to yourself (optional)', value: draft.note, oninput: e => { draft.note = e.target.value; } });
     const add = el('button', {
-      class: 'btn primary',
+      class: 'btn primary saved-save',
       onclick: async () => {
         if (!draft.body.trim() && !draft.ref.trim()) { body.focus(); return; }
         const { save } = await import('../app.js');
